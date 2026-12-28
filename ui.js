@@ -209,6 +209,7 @@ $('file').onchange = async e => {
 $('flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; zoom = 1; startCamera(); };
 
 // ---------- Chỉnh mẫu ----------
+const TEXTS = ['place', 'project', 'item', 'person', 'note'];
 function changed() {
   $('sheetMsg').textContent = saveCfg() ? '' : 'Máy không cho lưu cài đặt, lần sau mở app sẽ mất.';
   drawLive();
@@ -221,7 +222,7 @@ $('edit').onclick = () => { editMode('sheet'); $('rows').scrollTop = 0; };
 $('where').onclick = () => { editMode('sheet'); $('on-place').closest('.row').scrollIntoView(); };
 $('done').onclick = $('tplDone').onclick = () => editMode(null);
 
-for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip', 'autosave', 'native']) {
+for (const key of Object.keys(cfg.on)) {
   const box = $('on-' + key);
   box.onchange = () => {
     cfg.on[key] = box.checked; changed();
@@ -229,7 +230,7 @@ for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip', 'a
     if (key === 'logo' && box.checked && !store.get('logo')) $('logoFile').click();
   };
 }
-for (const key of ['place', 'note']) {
+for (const key of TEXTS) {
   $(key).oninput = () => {
     cfg[key] = $(key).value;
     cfg.on[key] = $('on-' + key).checked = !!cfg[key].trim();
@@ -300,7 +301,7 @@ addEventListener('resize', () => { if (!$('cam').hidden) drawLive(); });
 
 function fillSheet() {
   for (const key of Object.keys(cfg.on)) $('on-' + key).checked = cfg.on[key];
-  for (const key of ['place', 'note', 'size']) $(key).value = cfg[key];
+  for (const key of [...TEXTS, 'size']) $(key).value = cfg[key];
   for (const id of ['ink', 'accent']) for (const r of $(id).children) r.checked = r.value === cfg[id];
   drawCustom(); showAddress();
 }
@@ -309,6 +310,21 @@ fillSheet();
 // ---------- Bản mẫu ----------
 let templates = [];
 try { templates = JSON.parse(store.get('ban-mau')) || []; } catch {}
+function drawStyles() {
+  $('styles').replaceChildren(...STYLES.map(st => {
+    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span');
+    drawSample(c, st); t.textContent = st.name; b.append(c, t);
+    b.onclick = () => {
+      Object.assign(cfg, withStyle(st)); fillSheet(); changed();
+      const need = [];
+      if (cfg.on.logo && !store.get('logo')) need.push('chọn logo');
+      for (const [k, label] of [['place', 'địa điểm'], ['project', 'dự án'], ['item', 'hạng mục'], ['person', 'người phụ trách']])
+        if (st.on[k] && !cfg[k].trim()) need.push('điền ' + label);
+      $('tplMsg').textContent = `Đang dùng mẫu "${st.name}".` + (need.length ? ` Anh bấm biểu tượng cây bút để ${need.join(', ')}. Ô để trống thì không in.` : '');
+    };
+    return b;
+  }));
+}
 function drawTemplates() {
   $('tplList').replaceChildren(...templates.map((t, i) => {
     const row = document.createElement('div'), use = document.createElement('button'), del = document.createElement('button');
@@ -316,7 +332,7 @@ function drawTemplates() {
     use.onclick = () => {
       // Giữ nguyên lựa chọn riêng tư và cách lưu của máy, chỉ đổi phần in lên ảnh.
       const { strip, autosave, native } = cfg.on, copy = JSON.parse(JSON.stringify(t.cfg));
-      Object.assign(cfg, copy, { on: { ...cfg.on, ...copy.on, strip, autosave, native } });
+      Object.assign(cfg, JSON.parse(JSON.stringify(PLAIN)), copy, { on: { ...PLAIN.on, ...copy.on, strip, autosave, native } });
       fillSheet(); changed(); $('tplMsg').textContent = `Đang dùng mẫu "${t.name}".`;
     };
     del.textContent = 'Xóa';
@@ -324,7 +340,7 @@ function drawTemplates() {
     row.append(use, del); return row;
   }));
 }
-$('tpl').onclick = () => { drawTemplates(); $('tplMsg').textContent = ''; editMode('tplSheet'); };
+$('tpl').onclick = () => { drawStyles(); drawTemplates(); $('tplMsg').textContent = ''; editMode('tplSheet'); };
 $('tplAdd').onclick = () => {
   const name = $('tplName').value.trim();
   if (!name) { $('tplMsg').textContent = 'Anh gõ tên mẫu trước.'; return; }

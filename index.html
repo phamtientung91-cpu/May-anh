@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="ui.css?v=5">
+<link rel="stylesheet" href="ui.css?v=6">
 </head>
 <body>
 
@@ -69,6 +69,12 @@
       <p class="small">Khi bật, app gửi tọa độ tới OpenStreetMap để đổi ra địa chỉ. Số nhà và tên đường có thể sai, anh sửa lại được. Dữ liệu © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
       <div class="row"><input type="checkbox" id="on-coords"><label for="on-coords">Tọa độ GPS</label></div>
       <div class="row"><input type="checkbox" id="on-alt"><label for="on-alt">Độ cao</label></div>
+      <div class="row"><input type="checkbox" id="on-project"><label for="on-project">Dự án</label>
+        <input type="text" id="project" maxlength="100" placeholder="Gõ tên dự án" autocomplete="off" aria-label="Nội dung dự án"></div>
+      <div class="row"><input type="checkbox" id="on-item"><label for="on-item">Hạng mục</label>
+        <input type="text" id="item" maxlength="100" placeholder="Gõ tên hạng mục" autocomplete="off" aria-label="Nội dung hạng mục"></div>
+      <div class="row"><input type="checkbox" id="on-person"><label for="on-person">Phụ trách</label>
+        <input type="text" id="person" maxlength="100" placeholder="Gõ tên người" autocomplete="off" aria-label="Nội dung phụ trách"></div>
       <div class="row"><input type="checkbox" id="on-note"><label for="on-note">Ghi chú</label>
         <input type="text" id="note" maxlength="120" placeholder="Gõ ghi chú" autocomplete="off" aria-label="Nội dung ghi chú"></div>
       <div id="custom"></div>
@@ -81,6 +87,10 @@
       <h2>Riêng tư</h2>
       <div class="row"><input type="checkbox" id="on-strip"><label for="on-strip">Bỏ tọa độ ẩn trong file ảnh</label></div>
       <p class="small">Khi bật, người nhận file không xem được tọa độ ẩn. Chữ đã in trên ảnh vẫn còn. Chỉ áp dụng cho ảnh chụp sau khi đổi.</p>
+      <h2>Trình bày</h2>
+      <div class="row"><input type="checkbox" id="on-above"><label for="on-above">Đặt logo ngay trên giờ</label></div>
+      <div class="row"><input type="checkbox" id="on-slash"><label for="on-slash">Ngày dạng số, ví dụ 29/07/2026</label></div>
+      <div class="row"><input type="checkbox" id="on-box"><label for="on-box">Khung xám sau phần thông tin</label></div>
       <h2>Kích thước và màu</h2>
       <label for="size">Cỡ chữ</label>
       <input type="range" id="size" min="0" max="4" step="1">
@@ -92,11 +102,13 @@
   </section>
   <section id="tplSheet" class="sheet" hidden aria-label="Bản mẫu">
     <div class="scroll">
-      <h2>Bản mẫu</h2>
-      <p class="small">Mỗi mẫu nhớ các dòng đang bật, nội dung, cỡ chữ và màu. Ví dụ mỗi công trình một mẫu. Logo dùng chung cho mọi mẫu.</p>
+      <p id="tplMsg" class="msg" role="status"></p>
+      <h2>Mẫu có sẵn</h2>
+      <div id="styles"></div>
+      <h2>Mẫu anh tự lưu</h2>
+      <p class="small">Mỗi mẫu nhớ kiểu dấu, các dòng đang bật, nội dung, cỡ chữ và màu. Ví dụ mỗi công trình một mẫu. Logo dùng chung cho mọi mẫu.</p>
       <div id="tplList"></div>
       <div class="row"><input type="text" id="tplName" maxlength="40" placeholder="Tên mẫu mới" autocomplete="off" aria-label="Tên mẫu mới"><button id="tplAdd">Lưu mẫu</button></div>
-      <p id="tplMsg" class="msg" role="status"></p>
     </div>
     <button id="tplDone" class="main">Xong</button>
   </section>
@@ -123,11 +135,11 @@
 <input id="file" type="file" accept="image/*" capture="environment" hidden>
 <input id="logoFile" type="file" accept="image/*" hidden>
 
-<script src="exif.js?v=5"></script>
-<script src="stamp.js?v=5"></script>
-<script src="address.js?v=5"></script>
-<script src="library.js?v=5"></script>
-<script src="camera.js?v=5"></script>
-<script src="ui.js?v=5"></script>
+<script src="exif.js?v=6"></script>
+<script src="stamp.js?v=6"></script>
+<script src="address.js?v=6"></script>
+<script src="library.js?v=6"></script>
+<script src="camera.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>
