@@ -115,6 +115,7 @@ function openPhoto(p) {
   $('photoTime').textContent = new Date(p.time).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
   $('mapRow').hidden = !p.map;
   if (p.map) $('map').href = p.map; else $('map').removeAttribute('href');
+  $('photoInfo').textContent = [p.info, (p.blob.size / 1048576).toFixed(1).replace('.', ',') + ' MB'].filter(Boolean).join(', ');
   $('saveMsg').textContent = ''; $('oneDel').dispatchEvent(new Event('reset'));
   show('review');
 }

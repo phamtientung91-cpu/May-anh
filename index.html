@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="ui.css?v=4">
+<link rel="stylesheet" href="ui.css?v=5">
 </head>
 <body>
 
@@ -73,6 +73,9 @@
         <input type="text" id="note" maxlength="120" placeholder="Gõ ghi chú" autocomplete="off" aria-label="Nội dung ghi chú"></div>
       <div id="custom"></div>
       <button id="addLine">Thêm dòng tùy chỉnh</button>
+      <h2>Chất lượng ảnh</h2>
+      <div class="row"><input type="checkbox" id="on-native"><label for="on-native">Chụp bằng camera của máy</label></div>
+      <p class="small">Khi bật, nút chụp mở camera gốc của điện thoại. Anh chụp, bấm dùng ảnh, rồi app mới đóng dấu. Thêm một bước bấm và không thấy dấu trước khi chụp.</p>
       <h2>Lưu ảnh</h2>
       <div class="row"><input type="checkbox" id="on-autosave"><label for="on-autosave" id="autosaveLabel">Tự lưu ngay sau khi chụp</label></div>
       <h2>Riêng tư</h2>
@@ -110,6 +113,7 @@
 <main id="review" class="screen" hidden>
   <div class="head"><button id="again">Quay lại</button><h2 id="photoTime"></h2><button id="oneDel">Xóa</button></div>
   <div id="view2"><img id="photo" alt="Ảnh đã in thông tin"></div>
+  <p id="photoInfo" class="small pad"></p>
   <p id="saveMsg" class="msg pad" role="status"></p>
   <div id="mapRow"><a id="map" target="_blank" rel="noopener">Mở Google Maps</a><button id="copyMap">Chép link vị trí</button></div>
   <div class="bar"><button id="save" class="main">Lưu hoặc gửi ảnh</button></div>
@@ -119,10 +123,11 @@
 <input id="file" type="file" accept="image/*" capture="environment" hidden>
 <input id="logoFile" type="file" accept="image/*" hidden>
 
-<script src="exif.js?v=4"></script>
-<script src="stamp.js?v=4"></script>
-<script src="address.js?v=4"></script>
-<script src="library.js?v=4"></script>
-<script src="ui.js?v=4"></script>
+<script src="exif.js?v=5"></script>
+<script src="stamp.js?v=5"></script>
+<script src="address.js?v=5"></script>
+<script src="library.js?v=5"></script>
+<script src="camera.js?v=5"></script>
+<script src="ui.js?v=5"></script>
 </body>
 </html>

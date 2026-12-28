@@ -10,7 +10,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('anh-dinh-vi.' + k, v); return true; } catch { return false; } },
 };
 const cfg = {
-  on: { logo: false, place: false, addr: false, coords: false, alt: false, note: false, strip: true, autosave: true },
+  on: { logo: false, place: false, addr: false, coords: false, alt: false, note: false, strip: true, autosave: true, native: false },
   place: '', note: '', custom: [], size: 2, ink: '#ffffff', accent: '#ffc233',
 };
 try {
@@ -95,30 +95,26 @@ function drawStamp(ctx, w, h, date, f) {
   for (const l of stampLines(f)) for (const text of wrap(ctx, l.text, max)) rows.push({ text, warn: l.warn });
   const top = h - m - headH - (rows.length ? 1.6 * u + rows.length * step : 0);
 
-  // Nền tối dần để chữ đọc được trên ảnh sáng.
-  const from = Math.max(0, top - 8 * base), g = ctx.createLinearGradient(0, from, 0, h);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.35, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,.6)');
-  ctx.fillStyle = g; ctx.fillRect(0, from, w, h - from);
-
-  ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = .9 * base; ctx.shadowOffsetY = .25 * base;
+  // Không phủ nền tối. Chỉ viền mảnh sát nét chữ để đọc được trên ảnh sáng.
+  ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+  const write = (text, x, y, px) => { ctx.lineWidth = Math.max(1, px * .07); ctx.strokeText(text, x, y); ctx.fillText(text, x, y); };
   ctx.fillStyle = cfg.ink;
   ctx.font = timeFont(13 * k);
   const box = ctx.measureText('0'), capH = box.actualBoundingBoxAscent;
-  ctx.fillText(time, m, top + headH / 2 + capH / 2);
+  write(time, m, top + headH / 2 + capH / 2, 7 * k);
   ctx.font = textFont(4.6 * k);
   const x = m + tw + 5.6 * k;
-  ctx.fillText(day, x, top + 4.2 * k);
-  ctx.fillText(DAYS[date.getDay()], x, top + 10.2 * k);
+  write(day, x, top + 4.2 * k, 4.6 * k);
+  write(DAYS[date.getDay()], x, top + 10.2 * k, 4.6 * k);
   ctx.fillStyle = cfg.accent;
   ctx.fillRect(m + tw + 2.5 * k, top, .8 * k, headH);
 
   ctx.font = textFont(size);
   let y = top + headH + 1.6 * u + size;
-  for (const r of rows) { ctx.fillStyle = r.warn ? '#ffb4a3' : cfg.ink; ctx.fillText(r.text, m, y); y += step; }
+  for (const r of rows) { ctx.fillStyle = r.warn ? '#ffb4a3' : cfg.ink; write(r.text, m, y, size); y += step; }
 
   if (cfg.on.logo && logo) {
     const s = Math.min(26 * u / logo.naturalWidth, 18 * u / logo.naturalHeight);
-    ctx.shadowColor = 'transparent';
     ctx.drawImage(logo, m, m, logo.naturalWidth * s, logo.naturalHeight * s);
   }
   ctx.restore();

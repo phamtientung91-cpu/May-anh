@@ -1,8 +1,7 @@
 const FRESH_MS = 10000;   // vị trí cũ hơn mức này thì lấy lại trước khi in lên ảnh
-const MAX_SIDE = 4096;
 
 let stream = null, facing = 'environment', cameraRun = 0;
-let zoom = 1, wideId = null, torchOn = false;
+let torchOn = false;
 let fix = null, gpsError = '', watchId = null, timer = null, asking = false;
 
 // ---------- Vị trí ----------
@@ -75,7 +74,7 @@ function drawLive() {
   fr.width = w + 'px'; fr.height = h + 'px';
   fr.left = (box.clientWidth - w) / 2 + 'px';
   fr.top = (editing ? box.clientHeight - h : (box.clientHeight - h) / 2) + 'px';
-  v.style.transform = `scale(${Math.max(1, zoom)})`;
+  v.style.transform = `scale(${cropNow()})`;
   const k = 1280 / Math.max(vw, vh);
   c.width = Math.round(vw * k); c.height = Math.round(vh * k);
   drawStamp(c.getContext('2d'), c.width, c.height, new Date(), freshFix());
@@ -120,22 +119,13 @@ async function setUpControls(run) {
   if (run !== cameraRun) return;
   const wide = cams.find(d => d.kind === 'videoinput' && /ultra|siêu rộng|cực rộng/i.test(d.label) && !/front|trước/i.test(d.label));
   wideId = facing === 'environment' && wide ? wide.deviceId : null;
-  $('zoom').replaceChildren(...[2, 1, ...(wideId ? [.5] : [])].map(z => {
-    const b = document.createElement('button');
-    b.textContent = z === 1 ? '1x' : String(z); b.setAttribute('aria-label', z + 'x'); b.setAttribute('aria-pressed', String(z === zoom));
-    b.onclick = () => {
-      const lens = (z < 1) !== (zoom < 1);
-      zoom = z;
-      for (const o of $('zoom').children) o.setAttribute('aria-pressed', String(o === b));
-      if (lens) startCamera(); else drawLive();
-    };
-    return b;
-  }));
+  setUpZoom(track);
 }
 $('torch').onclick = async () => {
   try {
     await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: !torchOn }] });
     torchOn = !torchOn; $('torch').setAttribute('aria-pressed', String(torchOn));
+    applyZoom();
   } catch { $('torch').hidden = true; }
 };
 $('grid').onclick = () => {
@@ -151,19 +141,23 @@ async function openCam() {
 function closeCam() { clearInterval(timer); stopCamera(); stopGps(); }
 
 // ---------- Chụp ----------
-async function finish(canvas, date) {
-  $('busy').textContent = 'Đang lấy vị trí…'; $('busy').hidden = false;
+async function finish(shoot, date) {
+  $('busy').textContent = 'Đang chụp, giữ yên máy…'; $('busy').hidden = false;
   try {
+    const got = await shoot(), canvas = got.canvas;
+    date = got.date || date;
+    $('busy').textContent = 'Đang lấy vị trí…';
     const f = freshFix() || await askFix(8000);
     if (cfg.on.addr && f && !addressFor(f)) { $('busy').textContent = 'Đang lấy địa chỉ…'; await findAddress(f, true); }
     await fontsReady;
     drawStamp(canvas.getContext('2d'), canvas.width, canvas.height, date, f);
-    const raw = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .92));
+    const raw = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .95));
     if (!raw) throw new Error('jpeg');
     const photo = {
       id: `${date.getTime()}-${Math.random().toString(36).slice(2, 7)}`, time: date.getTime(), out: false,
       name: `anh_${date.getFullYear()}${p2(date.getMonth() + 1)}${p2(date.getDate())}_${p2(date.getHours())}${p2(date.getMinutes())}${p2(date.getSeconds())}.jpg`,
       blob: addExif(raw, { date, fix: cfg.on.strip ? null : f }), thumb: makeThumb(canvas),
+      info: `${canvas.width} × ${canvas.height}, từ ${got.via}`,
       map: f ? `https://www.google.com/maps/search/?api=1&query=${f.lat.toFixed(6)}%2C${f.lng.toFixed(6)}` : '',
     };
     const missing = !f ? 'Ảnh này không có vị trí. ' : cfg.on.addr && !addressFor(f) ? 'Ảnh này không có địa chỉ. ' : '';
@@ -174,43 +168,44 @@ async function finish(canvas, date) {
     if (saving) saving.then(text => { if (text) toast(missing + text); });
   } catch (e) {
     toast('Không tạo được ảnh, anh chụp lại giúp.');
-  } finally { $('busy').hidden = true; }
+  } finally {
+    $('busy').hidden = true;
+    if (stream && stream.getVideoTracks()[0].readyState === 'ended') startCamera();
+    else if (stream) $('video').play().catch(() => {});
+  }
 }
 let toastTimer = null;
 function toast(text) {
   $('toast').textContent = text; $('toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
 }
-function toCanvas(src, w, h, z = 1) {
-  const sw = w / z, sh = h / z, sx = (w - sw) / 2, sy = (h - sh) / 2;
-  w = sw; h = sh;
-  const k = Math.min(1, MAX_SIDE / Math.max(w, h)), c = document.createElement('canvas');
-  c.width = Math.round(w * k); c.height = Math.round(h * k);
-  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  return c;
-}
+// Mở camera gốc của máy, app đóng dấu sau khi chụp.
+function openNative() { stopCamera(); $('file').click(); }
 $('shoot').onclick = () => {
   if (!$('busy').hidden) return;
   const v = $('video');
-  if (stream && v.videoWidth) finish(toCanvas(v, v.videoWidth, v.videoHeight, Math.max(1, zoom)), new Date());
-  else $('file').click();
+  if (cfg.on.native || !stream || !v.videoWidth) return openNative();
+  finish(() => shootInApp(v), new Date());
 };
+$('file').addEventListener('cancel', () => { if (!$('cam').hidden) startCamera(); });
 $('file').onchange = async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   // Chỉ nhận ảnh vừa chụp, để không in giờ và vị trí hiện tại lên ảnh cũ.
-  if (Math.abs(Date.now() - file.lastModified) > 120000) {
-    $('noCam').textContent = 'Ảnh này không phải vừa chụp nên app không in vị trí hiện tại lên. Anh bấm nút tròn và chụp ảnh mới.';
-    $('noCam').hidden = false; return;
+  const now = Date.now(), inside = await shotTime(file).catch(() => null);
+  if (now - file.lastModified > 120000 || (inside && Math.abs(now - inside) > 600000)) {
+    toast('Ảnh này không phải vừa chụp nên app không đóng dấu. Anh chụp ảnh mới.');
+  } else {
+    await finish(async () => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      try {
+        img.src = url; await img.decode();
+        return { canvas: cut(img, img.naturalWidth, img.naturalHeight, img.naturalWidth / img.naturalHeight, 1), via: 'camera của máy' };
+      } finally { URL.revokeObjectURL(url); }
+    }, inside || new Date(file.lastModified));
   }
-  const img = new Image(), url = URL.createObjectURL(file);
-  try {
-    img.src = url; await img.decode();
-    await finish(toCanvas(img, img.naturalWidth, img.naturalHeight), new Date(file.lastModified));
-  } catch { $('noCam').textContent = 'Không đọc được ảnh này.'; $('noCam').hidden = false; }
-  finally { URL.revokeObjectURL(url); }
+  if (!$('cam').hidden && !stream) startCamera();
 };
-
 $('flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; zoom = 1; startCamera(); };
 
 // ---------- Chỉnh mẫu ----------
@@ -226,7 +221,7 @@ $('edit').onclick = () => { editMode('sheet'); $('rows').scrollTop = 0; };
 $('where').onclick = () => { editMode('sheet'); $('on-place').closest('.row').scrollIntoView(); };
 $('done').onclick = $('tplDone').onclick = () => editMode(null);
 
-for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip', 'autosave']) {
+for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip', 'autosave', 'native']) {
   const box = $('on-' + key);
   box.onchange = () => {
     cfg.on[key] = box.checked; changed();
@@ -320,8 +315,8 @@ function drawTemplates() {
     row.className = 'row'; use.className = 'use'; use.textContent = t.name;
     use.onclick = () => {
       // Giữ nguyên lựa chọn riêng tư và cách lưu của máy, chỉ đổi phần in lên ảnh.
-      const { strip, autosave } = cfg.on, copy = JSON.parse(JSON.stringify(t.cfg));
-      Object.assign(cfg, copy, { on: { ...cfg.on, ...copy.on, strip, autosave } });
+      const { strip, autosave, native } = cfg.on, copy = JSON.parse(JSON.stringify(t.cfg));
+      Object.assign(cfg, copy, { on: { ...cfg.on, ...copy.on, strip, autosave, native } });
       fillSheet(); changed(); $('tplMsg').textContent = `Đang dùng mẫu "${t.name}".`;
     };
     del.textContent = 'Xóa';
