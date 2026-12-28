@@ -1,13 +1,15 @@
 // Giữ app chạy được khi mất mạng. Có mạng thì luôn lấy bản mới nhất.
-const CACHE = 'anh-dinh-vi-1';
-const FILES = ['./', 'app.css', 'app.js', 'exif.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+// Mỗi lần ra bản mới: tăng số ở đây và ở ?v= trong index.html.
+const CACHE = 'anh-dinh-vi-2';
+const FILES = ['./', 'ui.css?v=2', 'ui.js?v=2', 'exif.js?v=2', 'stamp.js?v=2', 'address.js?v=2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+  'fonts/oswald-latin-500-normal.woff2', ...['latin', 'latin-ext', 'vietnamese'].map(s => `fonts/roboto-condensed-${s}-500-normal.woff2`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
-self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c => {
     try {
-      const r = await fetch(e.request, { signal: AbortSignal.timeout(4000) });
+      const r = await fetch(e.request.url, { cache: 'no-cache', signal: AbortSignal.timeout(4000) });
       if (r.ok) c.put(e.request, r.clone());
       return r;
     } catch { return (await c.match(e.request, { ignoreSearch: true })) || Response.error(); }

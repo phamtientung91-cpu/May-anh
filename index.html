@@ -11,39 +11,73 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ui.css?v=2">
 </head>
 <body>
 
 <main id="start" class="screen">
   <h1>Ảnh định vị</h1>
   <p>Chụp ảnh có in sẵn tọa độ, ngày tháng năm và giờ chụp.</p>
-  <label for="site">Tên công trình hoặc địa điểm (không bắt buộc)</label>
-  <input id="site" maxlength="80" autocomplete="off">
-  <label for="note">Ghi chú (không bắt buộc)</label>
-  <input id="note" maxlength="120" autocomplete="off">
   <button id="open" class="main">Mở camera</button>
   <p id="startMsg" class="msg" role="status"></p>
-  <p class="small">Điện thoại sẽ hỏi quyền camera và vị trí, anh chọn Cho phép. Ảnh và tọa độ chỉ nằm trên máy, app không gửi đi đâu.</p>
+  <p class="small">Điện thoại sẽ hỏi quyền camera và vị trí, anh chọn Cho phép. Ảnh và logo chỉ nằm trên máy. Tọa độ chỉ gửi ra ngoài khi anh bật tự điền địa chỉ hoặc bấm mở Google Maps.</p>
   <p id="install" class="small" hidden>Cài lên iPhone: trong Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính".</p>
 </main>
 
 <main id="cam" class="screen" hidden>
   <div id="gps" role="status">Đang tìm vị trí…</div>
   <div id="view">
-    <video id="video" playsinline muted autoplay></video>
-    <canvas id="live"></canvas>
+    <div id="frame">
+      <video id="video" playsinline muted autoplay></video>
+      <div id="lines" hidden></div>
+      <canvas id="live"></canvas>
+    </div>
     <p id="noCam" hidden></p>
+    <div id="side">
+      <button id="torch" aria-pressed="false" hidden>Đèn</button>
+      <button id="grid" aria-pressed="false">Lưới</button>
+      <div id="zoom" role="group" aria-label="Thu phóng"></div>
+    </div>
   </div>
-  <div class="bar">
-    <button id="back">Sửa thông tin</button>
+  <div class="bar" id="shootBar">
+    <button id="edit">Chỉnh mẫu</button>
     <button id="shoot" aria-label="Chụp ảnh"></button>
     <button id="flip">Đổi camera</button>
   </div>
+  <section id="sheet" hidden aria-label="Chỉnh sửa mẫu">
+    <div id="rows">
+      <h2>Chỉnh sửa mẫu</h2>
+      <div class="row"><input type="checkbox" id="on-logo"><label for="on-logo">Logo</label>
+        <img id="logoImg" alt="Logo đã chọn" hidden><button id="pickLogo">Chọn ảnh</button></div>
+      <div class="row"><input type="checkbox" id="on-time" checked disabled><label for="on-time">Ngày, giờ (luôn in)</label></div>
+      <div class="row"><input type="checkbox" id="on-place"><label for="on-place">Địa điểm</label>
+        <input type="text" id="place" maxlength="100" placeholder="Gõ địa chỉ, tên công trình" autocomplete="off" aria-label="Nội dung địa điểm"></div>
+      <div class="row"><input type="checkbox" id="on-addr"><label for="on-addr">Tự điền địa chỉ</label></div>
+      <div id="addrBox" hidden>
+        <input type="text" id="addr" maxlength="150" autocomplete="off" aria-label="Địa chỉ, sửa được">
+        <p id="addrMsg" class="msg" role="status"></p>
+      </div>
+      <p class="small">Khi bật, app gửi tọa độ tới OpenStreetMap để đổi ra địa chỉ. Số nhà và tên đường có thể sai, anh sửa lại được. Dữ liệu © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
+      <div class="row"><input type="checkbox" id="on-coords"><label for="on-coords">Tọa độ GPS</label></div>
+      <div class="row"><input type="checkbox" id="on-alt"><label for="on-alt">Độ cao</label></div>
+      <div class="row"><input type="checkbox" id="on-note"><label for="on-note">Ghi chú</label>
+        <input type="text" id="note" maxlength="120" placeholder="Gõ ghi chú" autocomplete="off" aria-label="Nội dung ghi chú"></div>
+      <div id="custom"></div>
+      <button id="addLine">Thêm dòng tùy chỉnh</button>
+      <h2>Kích thước và màu</h2>
+      <label for="size">Cỡ chữ</label>
+      <input type="range" id="size" min="0" max="4" step="1">
+      <fieldset><legend>Màu chữ</legend><div id="ink" class="dots"></div></fieldset>
+      <fieldset><legend>Màu vạch</legend><div id="accent" class="dots"></div></fieldset>
+      <p id="sheetMsg" class="msg" role="status"></p>
+    </div>
+    <button id="done" class="main">Xong</button>
+  </section>
 </main>
 
 <main id="review" class="screen" hidden>
   <div id="view2"><img id="photo" alt="Ảnh vừa chụp đã in thông tin"></div>
+  <div id="mapRow"><a id="map" target="_blank" rel="noopener">Mở Google Maps</a><button id="copyMap">Chép link vị trí</button></div>
   <p id="saveMsg" class="msg" role="status"></p>
   <div class="bar">
     <button id="again">Chụp lại</button>
@@ -54,8 +88,11 @@
 
 <div id="busy" hidden role="status">Đang lấy vị trí…</div>
 <input id="file" type="file" accept="image/*" capture="environment" hidden>
+<input id="logoFile" type="file" accept="image/*" hidden>
 
-<script src="exif.js"></script>
-<script src="app.js"></script>
+<script src="exif.js?v=2"></script>
+<script src="stamp.js?v=2"></script>
+<script src="address.js?v=2"></script>
+<script src="ui.js?v=2"></script>
 </body>
 </html>

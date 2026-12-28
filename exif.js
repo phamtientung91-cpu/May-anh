@@ -37,6 +37,7 @@ function addExif(jpeg, { date, fix }) {
     [0, [1, 4, [2, 3, 0, 0]]],
     [1, ascii(fix.lat < 0 ? 'S' : 'N')], [2, dms(fix.lat)],
     [3, ascii(fix.lng < 0 ? 'W' : 'E')], [4, dms(fix.lng)],
+    ...(fix.alt == null ? [] : [[5, [1, 1, [fix.alt < 0 ? 1 : 0]]], [6, rats([[Math.round(Math.abs(fix.alt) * 100), 100]])]]),
     [0x12, ascii('WGS-84')],
     [0x1F, rats([[Math.round(fix.acc * 100), 100]])],
   ];
