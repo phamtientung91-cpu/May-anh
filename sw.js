@@ -1,7 +1,7 @@
 // Giữ app chạy được khi mất mạng. Có mạng thì luôn lấy bản mới nhất.
 // Mỗi lần ra bản mới: tăng số ở đây và ở ?v= trong index.html.
-const CACHE = 'anh-dinh-vi-2';
-const FILES = ['./', 'ui.css?v=2', 'ui.js?v=2', 'exif.js?v=2', 'stamp.js?v=2', 'address.js?v=2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+const CACHE = 'anh-dinh-vi-3';
+const FILES = ['./', 'ui.css?v=3', 'ui.js?v=3', 'exif.js?v=3', 'stamp.js?v=3', 'address.js?v=3', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'fonts/oswald-latin-500-normal.woff2', ...['latin', 'latin-ext', 'vietnamese'].map(s => `fonts/roboto-condensed-${s}-500-normal.woff2`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));

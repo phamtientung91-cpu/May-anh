@@ -10,7 +10,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('anh-dinh-vi.' + k, v); return true; } catch { return false; } },
 };
 const cfg = {
-  on: { logo: false, place: false, addr: false, coords: false, alt: false, note: false },
+  on: { logo: false, place: false, addr: false, coords: false, alt: false, note: false, strip: true },
   place: '', note: '', custom: [], size: 2, ink: '#ffffff', accent: '#ffc233',
 };
 try {

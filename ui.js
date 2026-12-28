@@ -163,7 +163,7 @@ async function finish(canvas, date) {
     const raw = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .92));
     if (!raw) throw new Error('jpeg');
     const name = `anh_${date.getFullYear()}${p2(date.getMonth() + 1)}${p2(date.getDate())}_${p2(date.getHours())}${p2(date.getMinutes())}${p2(date.getSeconds())}.jpg`;
-    shot = { blob: addExif(raw, { date, fix: f }), name };
+    shot = { blob: addExif(raw, { date, fix: cfg.on.strip ? null : f }), name };
     if ($('photo').src) URL.revokeObjectURL($('photo').src);
     $('photo').src = URL.createObjectURL(shot.blob);
     $('saveMsg').textContent = f ? (cfg.on.addr && !addressFor(f) ? 'Ảnh này không có địa chỉ. ' + addrError : '') : 'Ảnh này không có vị trí. Nếu cần tọa độ, hãy bật GPS rồi chụp lại.';
@@ -241,7 +241,7 @@ function editMode(on) {
 $('edit').onclick = () => editMode(true);
 $('done').onclick = () => editMode(false);
 
-for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note']) {
+for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip']) {
   const box = $('on-' + key);
   box.checked = cfg.on[key];
   box.onchange = () => {
