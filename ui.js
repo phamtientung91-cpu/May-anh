@@ -1,11 +1,9 @@
-const $ = id => document.getElementById(id);
 const FRESH_MS = 10000;   // vị trí cũ hơn mức này thì lấy lại trước khi in lên ảnh
 const MAX_SIDE = 4096;
 
 let stream = null, facing = 'environment', cameraRun = 0;
 let zoom = 1, wideId = null, torchOn = false;
 let fix = null, gpsError = '', watchId = null, timer = null, asking = false;
-let shot = null;          // { blob, name }
 
 // ---------- Vị trí ----------
 function setFix(pos) {
@@ -43,14 +41,14 @@ function stopGps() {
 }
 
 // ---------- Màn hình camera ----------
-function show(id) { for (const s of ['start', 'cam', 'review']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['start', 'cam', 'library', 'review']) $(s).hidden = s !== id; }
 
 function tick() {
   const g = $('gps'), f = freshFix();
   if (f) {
     g.className = f.acc <= 30 ? 'ok' : 'weak';
-    g.textContent = f.acc <= 30 ? `Đã có vị trí, sai số ±${Math.ceil(f.acc)} m`
-      : `Vị trí còn yếu, sai số ±${Math.ceil(f.acc)} m. Chờ thêm hoặc ra chỗ thoáng.`;
+    g.textContent = f.acc <= 30 ? `Vị trí ±${Math.ceil(f.acc)} m`
+      : `Vị trí yếu, ±${Math.ceil(f.acc)} m`;
   } else {
     g.className = ''; g.textContent = gpsError || 'Đang tìm vị trí…';
     if (!asking) { asking = true; askFix(15000).then(() => { asking = false; }); }
@@ -70,7 +68,7 @@ function showAddress() {
 }
 function drawLive() {
   const v = $('video'), c = $('live'), box = $('view'), fr = $('frame').style;
-  const vw = v.videoWidth || 3, vh = v.videoHeight || 4, editing = !$('sheet').hidden;
+  const vw = v.videoWidth || 3, vh = v.videoHeight || 4, editing = $('cam').classList.contains('editing');
   // Bình thường hiện trọn khung hình; khi chỉnh mẫu thì hiện phần dưới, nơi có dấu.
   const s = editing ? box.clientWidth / vw : Math.min(box.clientWidth / vw, box.clientHeight / vh);
   const w = vw * s, h = vh * s;
@@ -124,7 +122,7 @@ async function setUpControls(run) {
   wideId = facing === 'environment' && wide ? wide.deviceId : null;
   $('zoom').replaceChildren(...[2, 1, ...(wideId ? [.5] : [])].map(z => {
     const b = document.createElement('button');
-    b.textContent = z + 'x'; b.setAttribute('aria-pressed', String(z === zoom));
+    b.textContent = z === 1 ? '1x' : String(z); b.setAttribute('aria-label', z + 'x'); b.setAttribute('aria-pressed', String(z === zoom));
     b.onclick = () => {
       const lens = (z < 1) !== (zoom < 1);
       zoom = z;
@@ -162,20 +160,26 @@ async function finish(canvas, date) {
     drawStamp(canvas.getContext('2d'), canvas.width, canvas.height, date, f);
     const raw = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .92));
     if (!raw) throw new Error('jpeg');
-    const name = `anh_${date.getFullYear()}${p2(date.getMonth() + 1)}${p2(date.getDate())}_${p2(date.getHours())}${p2(date.getMinutes())}${p2(date.getSeconds())}.jpg`;
-    shot = { blob: addExif(raw, { date, fix: cfg.on.strip ? null : f }), name };
-    if ($('photo').src) URL.revokeObjectURL($('photo').src);
-    $('photo').src = URL.createObjectURL(shot.blob);
-    $('saveMsg').textContent = f ? (cfg.on.addr && !addressFor(f) ? 'Ảnh này không có địa chỉ. ' + addrError : '') : 'Ảnh này không có vị trí. Nếu cần tọa độ, hãy bật GPS rồi chụp lại.';
-    // Tọa độ chỉ sang Google khi người dùng tự bấm.
-    $('mapRow').hidden = !f;
-    if (f) $('map').href = `https://www.google.com/maps/search/?api=1&query=${f.lat.toFixed(6)}%2C${f.lng.toFixed(6)}`;
-    $('share').hidden = isIos || !canShare();
-    if (isIos && canShare()) $('save').textContent = 'Lưu hoặc gửi ảnh';
-    closeCam(); show('review');
+    const photo = {
+      id: `${date.getTime()}-${Math.random().toString(36).slice(2, 7)}`, time: date.getTime(), out: false,
+      name: `anh_${date.getFullYear()}${p2(date.getMonth() + 1)}${p2(date.getDate())}_${p2(date.getHours())}${p2(date.getMinutes())}${p2(date.getSeconds())}.jpg`,
+      blob: addExif(raw, { date, fix: cfg.on.strip ? null : f }), thumb: makeThumb(canvas),
+      map: f ? `https://www.google.com/maps/search/?api=1&query=${f.lat.toFixed(6)}%2C${f.lng.toFixed(6)}` : '',
+    };
+    const missing = !f ? 'Ảnh này không có vị trí. ' : cfg.on.addr && !addressFor(f) ? 'Ảnh này không có địa chỉ. ' : '';
+    // Mở bảng lưu trước: iPhone chỉ cho mở ngay sau cú bấm chụp. Ảnh đồng thời được cất vào Thư viện của app.
+    const saving = cfg.on.autosave ? sendOut([photo]) : null;
+    const kept = await keepPhoto(photo);
+    toast(missing + (kept ? 'Đã chụp, ảnh nằm trong Thư viện của app.' : 'Máy không cho app giữ ảnh. Anh lưu ảnh ra ngay, đóng app là mất.'));
+    if (saving) saving.then(text => { if (text) toast(missing + text); });
   } catch (e) {
-    $('gps').className = ''; $('gps').textContent = 'Không tạo được ảnh, anh chụp lại giúp.';
+    toast('Không tạo được ảnh, anh chụp lại giúp.');
   } finally { $('busy').hidden = true; }
+}
+let toastTimer = null;
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
 }
 function toCanvas(src, w, h, z = 1) {
   const sw = w / z, sh = h / z, sx = (w - sw) / 2, sy = (h - sh) / 2;
@@ -207,27 +211,6 @@ $('file').onchange = async e => {
   finally { URL.revokeObjectURL(url); }
 };
 
-// ---------- Lưu ----------
-const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const shotFile = () => new File([shot.blob], shot.name, { type: 'image/jpeg' });
-const canShare = () => !!(navigator.canShare && navigator.canShare({ files: [shotFile()] }));
-async function shareShot(doneText) {
-  try { await navigator.share({ files: [shotFile()] }); $('saveMsg').textContent = doneText; }
-  catch (e) { $('saveMsg').textContent = e.name === 'AbortError' ? 'Đã đóng bảng chia sẻ. Nếu chưa lưu thì ảnh chưa có trong máy.' : 'Không mở được bảng chia sẻ.'; }
-}
-$('save').onclick = () => {
-  if (isIos && canShare()) return shareShot('Nếu anh đã chọn "Lưu hình ảnh" thì ảnh nằm trong app Ảnh.');
-  const a = document.createElement('a'), url = URL.createObjectURL(shot.blob);
-  a.href = url; a.download = shot.name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  $('saveMsg').textContent = `Đang tải ${shot.name} về mục Tải về (Download).`;
-};
-$('share').onclick = () => shareShot('Đã chuyển ảnh sang ứng dụng anh chọn.');
-$('copyMap').onclick = async () => {
-  try { await navigator.clipboard.writeText($('map').href); $('saveMsg').textContent = 'Đã chép link vị trí. Anh dán vào Zalo hoặc tin nhắn.'; }
-  catch { $('saveMsg').textContent = 'Không chép được link. Anh bấm giữ nút Mở Google Maps để chép.'; }
-};
-$('again').onclick = () => { shot = null; openCam(); };
 $('flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; zoom = 1; startCamera(); };
 
 // ---------- Chỉnh mẫu ----------
@@ -235,15 +218,16 @@ function changed() {
   $('sheetMsg').textContent = saveCfg() ? '' : 'Máy không cho lưu cài đặt, lần sau mở app sẽ mất.';
   drawLive();
 }
-function editMode(on) {
-  $('sheet').hidden = !on; $('cam').classList.toggle('editing', on); drawLive();
+function editMode(id) {
+  for (const s of ['sheet', 'tplSheet']) $(s).hidden = s !== id;
+  $('cam').classList.toggle('editing', !!id); drawLive();
 }
-$('edit').onclick = () => editMode(true);
-$('done').onclick = () => editMode(false);
+$('edit').onclick = () => { editMode('sheet'); $('rows').scrollTop = 0; };
+$('where').onclick = () => { editMode('sheet'); $('on-place').closest('.row').scrollIntoView(); };
+$('done').onclick = $('tplDone').onclick = () => editMode(null);
 
-for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip']) {
+for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip', 'autosave']) {
   const box = $('on-' + key);
-  box.checked = cfg.on[key];
   box.onchange = () => {
     cfg.on[key] = box.checked; changed();
     if (key === 'addr') { addrTriedAt = 0; tick(); showAddress(); }
@@ -251,7 +235,6 @@ for (const key of ['logo', 'place', 'addr', 'coords', 'alt', 'note', 'strip']) {
   };
 }
 for (const key of ['place', 'note']) {
-  $(key).value = cfg[key];
   $(key).oninput = () => {
     cfg[key] = $(key).value;
     cfg.on[key] = $('on-' + key).checked = !!cfg[key].trim();
@@ -279,18 +262,16 @@ function drawCustom() {
   }));
   $('addLine').hidden = cfg.custom.length >= 5;
 }
-drawCustom();
 $('addLine').onclick = () => {
   cfg.custom.push({ on: true, text: '' }); drawCustom(); changed();
   $('custom').lastChild.querySelector('[type=text]').focus();
 };
-$('size').value = cfg.size;
 $('size').oninput = () => { cfg.size = +$('size').value; changed(); };
 for (const [id, list] of [['ink', INKS], ['accent', ACCENTS]]) {
   $(id).replaceChildren(...Object.entries(list).map(([name, color]) => {
     const r = document.createElement('input');
     r.type = 'radio'; r.name = id; r.setAttribute('aria-label', name); r.style.setProperty('--c', color);
-    r.checked = cfg[id] === color;
+    r.value = color;
     r.onchange = () => { cfg[id] = color; changed(); };
     return r;
   }));
@@ -321,6 +302,42 @@ $('logoFile').onchange = async e => {
   finally { URL.revokeObjectURL(url); }
 };
 addEventListener('resize', () => { if (!$('cam').hidden) drawLive(); });
+
+function fillSheet() {
+  for (const key of Object.keys(cfg.on)) $('on-' + key).checked = cfg.on[key];
+  for (const key of ['place', 'note', 'size']) $(key).value = cfg[key];
+  for (const id of ['ink', 'accent']) for (const r of $(id).children) r.checked = r.value === cfg[id];
+  drawCustom(); showAddress();
+}
+fillSheet();
+
+// ---------- Bản mẫu ----------
+let templates = [];
+try { templates = JSON.parse(store.get('ban-mau')) || []; } catch {}
+function drawTemplates() {
+  $('tplList').replaceChildren(...templates.map((t, i) => {
+    const row = document.createElement('div'), use = document.createElement('button'), del = document.createElement('button');
+    row.className = 'row'; use.className = 'use'; use.textContent = t.name;
+    use.onclick = () => {
+      // Giữ nguyên lựa chọn riêng tư và cách lưu của máy, chỉ đổi phần in lên ảnh.
+      const { strip, autosave } = cfg.on, copy = JSON.parse(JSON.stringify(t.cfg));
+      Object.assign(cfg, copy, { on: { ...cfg.on, ...copy.on, strip, autosave } });
+      fillSheet(); changed(); $('tplMsg').textContent = `Đang dùng mẫu "${t.name}".`;
+    };
+    del.textContent = 'Xóa';
+    twoTap(del, 'Xóa', () => { templates.splice(i, 1); store.set('ban-mau', JSON.stringify(templates)); drawTemplates(); });
+    row.append(use, del); return row;
+  }));
+}
+$('tpl').onclick = () => { drawTemplates(); $('tplMsg').textContent = ''; editMode('tplSheet'); };
+$('tplAdd').onclick = () => {
+  const name = $('tplName').value.trim();
+  if (!name) { $('tplMsg').textContent = 'Anh gõ tên mẫu trước.'; return; }
+  const old = templates.findIndex(t => t.name === name), t = { name, cfg: JSON.parse(JSON.stringify(cfg)) };
+  if (old < 0) templates.push(t); else templates[old] = t;
+  $('tplMsg').textContent = store.set('ban-mau', JSON.stringify(templates)) ? `Đã lưu mẫu "${name}".` : 'Máy không cho lưu mẫu.';
+  $('tplName').value = ''; drawTemplates();
+};
 
 // ---------- Khởi động ----------
 $('install').hidden = !isIos || navigator.standalone === true;
