@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ảnh định vị</title>
+<meta name="theme-color" content="#10181c">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ảnh định vị">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<main id="start" class="screen">
+  <h1>Ảnh định vị</h1>
+  <p>Chụp ảnh có in sẵn tọa độ, ngày tháng năm và giờ chụp.</p>
+  <label for="site">Tên công trình hoặc địa điểm (không bắt buộc)</label>
+  <input id="site" maxlength="80" autocomplete="off">
+  <label for="note">Ghi chú (không bắt buộc)</label>
+  <input id="note" maxlength="120" autocomplete="off">
+  <button id="open" class="main">Mở camera</button>
+  <p id="startMsg" class="msg" role="status"></p>
+  <p class="small">Điện thoại sẽ hỏi quyền camera và vị trí, anh chọn Cho phép. Ảnh và tọa độ chỉ nằm trên máy, app không gửi đi đâu.</p>
+  <p id="install" class="small" hidden>Cài lên iPhone: trong Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính".</p>
+</main>
+
+<main id="cam" class="screen" hidden>
+  <div id="gps" role="status">Đang tìm vị trí…</div>
+  <div id="view">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="live"></canvas>
+    <p id="noCam" hidden></p>
+  </div>
+  <div class="bar">
+    <button id="back">Sửa thông tin</button>
+    <button id="shoot" aria-label="Chụp ảnh"></button>
+    <button id="flip">Đổi camera</button>
+  </div>
+</main>
+
+<main id="review" class="screen" hidden>
+  <div id="view2"><img id="photo" alt="Ảnh vừa chụp đã in thông tin"></div>
+  <p id="saveMsg" class="msg" role="status"></p>
+  <div class="bar">
+    <button id="again">Chụp lại</button>
+    <button id="save" class="main">Lưu ảnh</button>
+    <button id="share">Chia sẻ</button>
+  </div>
+</main>
+
+<div id="busy" hidden role="status">Đang lấy vị trí…</div>
+<input id="file" type="file" accept="image/*" capture="environment" hidden>
+
+<script src="exif.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
